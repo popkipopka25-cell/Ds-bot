@@ -144,9 +144,16 @@ async def start(message: Message):
     )
 
 
-@dp.message(F.photo, F.chat.type == "private")
+@dp.message(F.photo | F.document, F.chat.type == "private")
 async def got_screenshot(message: Message):
     u = message.from_user
+    if message.photo:
+        file_id, send = message.photo[-1].file_id, bot.send_photo
+    elif message.document and (message.document.mime_type or "").startswith("image/"):
+        file_id, send = message.document.file_id, bot.send_document
+    else:
+        await message.answer("Пришли скриншот картинкой (обычным фото).")
+        return
     kb = InlineKeyboardMarkup(
         inline_keyboard=[[
             InlineKeyboardButton(text="✅ Одобрить", callback_data=f"ok:{u.id}"),
@@ -157,7 +164,7 @@ async def got_screenshot(message: Message):
     sent = 0
     for admin in ADMIN_IDS:
         try:
-            await bot.send_photo(admin, message.photo[-1].file_id, caption=caption, reply_markup=kb)
+            await send(admin, file_id, caption=caption, reply_markup=kb)
             sent += 1
         except Exception as e:
             logging.warning("Не смог написать админу %s: %s", admin, e)
@@ -165,6 +172,12 @@ async def got_screenshot(message: Message):
         await message.answer("Скриншот отправлен на проверку ✅ Жди ответа.")
     else:
         await message.answer("Сейчас не получилось передать скрин админу. Попробуй позже.")
+
+
+# Любое другое сообщение в личке — подсказка, чтобы бот никогда не молчал
+@dp.message(F.chat.type == "private")
+async def private_other(message: Message):
+    await message.answer(f"Добавь {TAG} в конец ника в Roblox и пришли сюда скриншот профиля обычным фото.")
 
 
 @dp.callback_query(F.data.regexp(r"^(ok|no):\d+$"))
