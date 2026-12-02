@@ -329,6 +329,11 @@ async def main():
     asyncio.create_task(reddit_radar())
     asyncio.create_task(youtube_radar())
     await bot.delete_webhook(drop_pending_updates=True)
+    me = await bot.get_me()
+    logging.info("Бот запущен: @%s, админы: %s", me.username, ADMIN_IDS)
+    if not ADMIN_IDS:
+        logging.warning("ADMIN_IDS пустой! Скрины и уведомления некому слать.")
+    await notify_admins(f"✅ Бот @{me.username} запущен и работает.")
     await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
 
 
